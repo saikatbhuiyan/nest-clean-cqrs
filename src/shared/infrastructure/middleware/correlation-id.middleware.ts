@@ -1,19 +1,24 @@
 import { Injectable, NestMiddleware } from '@nestjs/common';
-import { randomUUID } from 'crypto';
-import type { Request, Response, NextFunction } from 'express';
-
-export const CORRELATION_ID_HEADER = 'x-correlation-id';
+import type { Response, NextFunction } from 'express';
+import {
+  resolveCorrelationContext,
+  runWithCorrelationContext,
+} from '../logging/correlation-context.js';
+import type { CorrelatedRequest } from '../types/request.types.js';
 
 @Injectable()
 export class CorrelationIdMiddleware implements NestMiddleware {
-  use(req: Request, res: Response, next: NextFunction): void {
-    const correlationId =
-      (req.headers[CORRELATION_ID_HEADER] as string | undefined) ??
-      randomUUID();
+  use(req: CorrelatedRequest, res: Response, next: NextFunction): void {
+    const context = resolveCorrelationContext(req.headers);
 
-    req.headers[CORRELATION_ID_HEADER] = correlationId;
-    res.setHeader(CORRELATION_ID_HEADER, correlationId);
+    req.correlationId = context.correlationId;
+    req.traceId = context.traceId;
+    req._startTime = process.hrtime.bigint();
+    req.headers['x-correlation-id'] = context.correlationId;
 
-    next();
+    res.setHeader('x-correlation-id', context.correlationId);
+    res.setHeader('x-trace-id', context.traceId);
+
+    runWithCorrelationContext(context, next);
   }
 }

@@ -1,22 +1,10 @@
 import { Module } from '@nestjs/common';
-import { LoggerModule } from 'nestjs-pino';
+import { LoggingModule } from './shared/infrastructure/logging/logging.module.js';
 import { SharedInfrastructureModule } from './shared/infrastructure/shared-infrastructure.module.js';
 
 @Module({
   imports: [
-    LoggerModule.forRoot({
-      pinoHttp: {
-        autoLogging: false,
-        quietReqLogger: true,
-        transport:
-          process.env.NODE_ENV !== 'production'
-            ? {
-                target: 'pino-pretty',
-                options: { colorize: true, singleLine: true },
-              }
-            : undefined,
-      },
-    }),
+    LoggingModule.forRoot({ serviceName: 'clean-app' }),
     SharedInfrastructureModule,
   ],
 })

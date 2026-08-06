@@ -4,11 +4,12 @@ import {
   ArgumentsHost,
   HttpException,
   HttpStatus,
-  Logger,
 } from '@nestjs/common';
-import type { Request, Response } from 'express';
-import { CORRELATION_ID_HEADER } from '../middleware/correlation-id.middleware.js';
-import type { ApiErrorResponse } from '../dto/api-response.dto.js';
+import { Logger } from '@nestjs/common';
+import type { Response } from 'express';
+import { fail, type ApiErrorEnvelope } from '../dto/api-response.dto.js';
+import { getCurrentCorrelationContext } from '../logging/correlation-context.js';
+import type { TimedRequest } from '../types/request.types.js';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -17,9 +18,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
-    const request = ctx.getRequest<Request>();
-    const correlationId = request.headers[CORRELATION_ID_HEADER] as
-      string | undefined;
+    const request = ctx.getRequest<TimedRequest>();
+    const correlationContext = getCurrentCorrelationContext();
+    const correlationId =
+      correlationContext?.correlationId ??
+      (request.headers['x-correlation-id'] as string | undefined) ??
+      'unknown';
 
     let status: number;
     let errorCode: string;
@@ -53,8 +57,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
       message = 'An unexpected error occurred';
 
       this.logger.error({
-        message: `Unhandled exception: ${exception.message}`,
-        correlationId,
+        msg: `Unhandled exception: ${exception.message}`,
+        ...correlationContext,
         error: exception.message,
         stack: exception.stack,
         path: request.url,
@@ -69,7 +73,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (status >= 500) {
       this.logger.error({
         msg: `[${status}] ${request.method} ${request.url} - ${message}`,
-        correlationId,
+        ...correlationContext,
         statusCode: status,
         errorCode,
         errorMessage: message,
@@ -78,19 +82,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
       });
     }
 
-    const body: ApiErrorResponse = {
-      success: false,
-      error: {
+    const body: ApiErrorEnvelope = fail(
+      {
         code: errorCode,
         message,
         ...(details !== undefined ? { details } : {}),
       },
-      meta: {
-        correlationId,
-        timestamp: new Date().toISOString(),
-        path: request.url,
-      },
-    };
+      { correlationId, path: request.url },
+    );
 
     response.status(status).json(body);
   }

@@ -3,11 +3,11 @@ import {
   NestInterceptor,
   ExecutionContext,
   CallHandler,
-  Logger,
 } from '@nestjs/common';
-import type { Request, Response } from 'express';
+import { Logger } from '@nestjs/common';
 import { Observable, tap } from 'rxjs';
-import { CORRELATION_ID_HEADER } from '../middleware/correlation-id.middleware.js';
+import { getCurrentCorrelationContext } from '../logging/correlation-context.js';
+import type { TimedRequest } from '../types/request.types.js';
 
 @Injectable()
 export class LoggingInterceptor implements NestInterceptor {
@@ -15,32 +15,30 @@ export class LoggingInterceptor implements NestInterceptor {
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const ctx = context.switchToHttp();
-    const request = ctx.getRequest<Request>();
-    const response = ctx.getResponse<Response>();
-    const correlationId = request.headers[CORRELATION_ID_HEADER] as
-      string | undefined;
-    const now = Date.now();
+    const request = ctx.getRequest<TimedRequest>();
+    const correlationContext = getCurrentCorrelationContext();
+    const startTime = Date.now();
     const { method, url } = request;
 
     return next.handle().pipe(
       tap({
         next: () => {
-          const duration = Date.now() - now;
+          const duration = Date.now() - startTime;
           this.logger.log({
-            msg: `[${method}] ${url} - ${response.statusCode} - ${duration}ms`,
-            correlationId,
+            msg: `[${method}] ${url} - ${request.res?.statusCode} - ${duration}ms`,
+            ...correlationContext,
             method,
             url,
-            statusCode: response.statusCode,
+            statusCode: request.res?.statusCode,
             duration,
             type: 'response',
           });
         },
         error: (error: Error) => {
-          const duration = Date.now() - now;
+          const duration = Date.now() - startTime;
           this.logger.error({
             msg: `[${method}] ${url} - ERROR - ${duration}ms`,
-            correlationId,
+            ...correlationContext,
             method,
             url,
             error: error.message,
