@@ -5,6 +5,7 @@ import { AppModule } from './app.module.js';
 import { LoggingInterceptor } from './shared/infrastructure/interceptors/logging.interceptor.js';
 import { TransformInterceptor } from './shared/infrastructure/interceptors/transform.interceptor.js';
 import { HttpExceptionFilter } from './shared/infrastructure/filters/http-exception.filter.js';
+import { GracefulShutdownService } from './shared/infrastructure/lifecycle/graceful-shutdown.service.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
@@ -12,6 +13,9 @@ async function bootstrap() {
   app.useLogger(app.get(Logger));
   app.enableCors();
   app.enableShutdownHooks();
+
+  const shutdown = app.get(GracefulShutdownService);
+  shutdown.enableForceExitTimeout();
 
   app.useGlobalPipes(
     new ValidationPipe({

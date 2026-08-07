@@ -19,4 +19,5 @@ export {
 export { LoggingInterceptor } from './interceptors/logging.interceptor.js';
 export { TransformInterceptor } from './interceptors/transform.interceptor.js';
 export { HttpExceptionFilter } from './filters/http-exception.filter.js';
+export { GracefulShutdownService } from './lifecycle/graceful-shutdown.service.js';
 export { SharedInfrastructureModule } from './shared-infrastructure.module.js';
