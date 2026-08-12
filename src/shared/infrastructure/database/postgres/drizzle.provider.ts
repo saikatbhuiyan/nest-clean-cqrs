@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm';
 
 export const DRIZZLE = Symbol('DRIZZLE');
 
-export type DrizzleDB = PostgresJsDatabase<{}>;
+export type DrizzleDB = PostgresJsDatabase;
 
 export const DrizzleProvider = {
   provide: DRIZZLE,
